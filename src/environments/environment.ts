@@ -1,8 +1,12 @@
+const isLocal = typeof window !== 'undefined' && 
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
 
-
-const host = typeof window !== 'undefined' ? window.location.hostname : 'localhost';
+const backendUrl = isLocal 
+  ? 'http://localhost:3001' 
+  : 'https://onrender.com';
 
 export const environment = {
-  apiUrl: `http://${host}:3001/api`,
-  baseUrl: `http://${host}:3001`
+  production: !isLocal,
+  apiUrl: `${backendUrl}/api`,
+  baseUrl: backendUrl
 };
