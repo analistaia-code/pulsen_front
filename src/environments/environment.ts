@@ -3,7 +3,7 @@ const isLocal = typeof window !== 'undefined' &&
 
 const backendUrl = isLocal 
   ? 'http://localhost:3001' 
-  : 'https://onrender.com';
+  : 'https://backend-seguimientos.onrender.com';
 
 export const environment = {
   production: !isLocal,
