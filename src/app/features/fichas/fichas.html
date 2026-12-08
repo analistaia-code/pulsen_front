@@ -1,0 +1,218 @@
+<div class="fichas-container">
+  <header class="page-header no-print">
+    <div>
+      <h1>✨ Generador de Fichas Técnicas con IA</h1>
+      <p>Jala un ejemplo de referencia, los documentos y fotografías del artículo, y ejecuta la IA para generar la ficha lista para entregar.</p>
+    </div>
+  </header>
+
+  <!-- PESTAÑAS DE NAVEGACIÓN -->
+  <div class="tabs-bar no-print">
+    <button
+      type="button"
+      [class.active]="vistaActiva === 'crear'"
+      (click)="vistaActiva = 'crear'">
+      ✨ Crear / Visualizar Ficha
+    </button>
+    <button
+      type="button"
+      [class.active]="vistaActiva === 'historial'"
+      (click)="vistaActiva = 'historial'; cargarHistorial()">
+      📚 Fichas Almacenadas ({{ fichasGuardadas.length }})
+    </button>
+  </div>
+
+  <!-- VISTA DE HISTORIAL ALMACENADO -->
+  <section class="card historial-panel no-print" *ngIf="vistaActiva === 'historial'">
+    <div class="historial-toolbar">
+      <input
+        type="text"
+        [(ngModel)]="busquedaHistorial"
+        (ngModelChange)="cargarHistorial()"
+        placeholder="Buscar ficha por título, código de referencia o marca..." />
+    </div>
+
+    <div *ngIf="cargandoHistorial">Cargando fichas almacenadas...</div>
+
+    <table class="tabla-historial" *ngIf="!cargandoHistorial && fichasGuardadas.length > 0">
+      <thead>
+        <tr>
+          <th>Folio</th>
+          <th>Referencia</th>
+          <th>Título del Artículo</th>
+          <th>Marca / Modelo</th>
+          <th>Creada por</th>
+          <th>Fecha</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let item of fichasGuardadas">
+          <td>#{{ item.id }}</td>
+          <td><strong>{{ item.codigo_referencia || 'N/A' }}</strong></td>
+          <td>{{ item.titulo_ficha }}</td>
+          <td>{{ item.marca_modelo || '-' }}</td>
+          <td>{{ item.creado_por_nombre || 'Sistema' }}</td>
+          <td>{{ item.created_at | date:'dd/MM/yyyy HH:mm' }}</td>
+          <td class="acciones-celda">
+            <button type="button" class="btn-primary" (click)="abrirFichaGuardada(item.id)">👁️ Ver / Descargar</button>
+            <button type="button" class="btn-danger" (click)="borrarFicha(item.id)">🗑️</button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p *ngIf="!cargandoHistorial && fichasGuardadas.length === 0" class="empty-state">
+      Aún no hay fichas técnicas guardadas.
+    </p>
+  </section>
+
+  <!-- CONTENIDO DE CREACIÓN Y VISTA PREVIA -->
+  <div class="workspace-grid" *ngIf="vistaActiva === 'crear'">
+    <!-- PANEL IZQUIERDO: JALAR DOCUMENTOS Y EJECUTAR PROMPT IA -->
+    <section class="card form-panel no-print">
+      <h2>1. Jalar Documentos e Insumos</h2>
+
+      <!-- PASO A: JALAR EJEMPLO DE REFERENCIA -->
+      <div class="upload-box">
+        <div class="upload-box-header">
+          <span>📄 Ejemplo de Ficha a Imitar</span>
+          <button type="button" class="btn-secondary btn-sm" (click)="inputEjemplo.click()">
+            📂 Jalar Ejemplo
+          </button>
+        </div>
+        <input
+          #inputEjemplo
+          type="file"
+          hidden
+          accept=".pdf,.png,.jpg,.jpeg,.webp,.txt"
+          (change)="onEjemploSeleccionado($event)" />
+
+        <div class="file-chip" *ngIf="archivoEjemplo">
+          <span>📑 {{ archivoEjemplo.name }}</span>
+          <button type="button" (click)="archivoEjemplo = null">✕</button>
+        </div>
+        <small *ngIf="!archivoEjemplo" class="hint">Sube un PDF, imagen o TXT del formato que deseas replicar.</small>
+      </div>
+
+      <!-- PASO B: JALAR DOCUMENTOS Y FOTOS DEL PRODUCTO -->
+      <div class="upload-box">
+        <div class="upload-box-header">
+          <span>📦 Documentos y Fotos del Artículo</span>
+          <button type="button" class="btn-secondary btn-sm" (click)="inputDocumentos.click()">
+            📂 Jalar Documentos / Fotos
+          </button>
+        </div>
+        <input
+          #inputDocumentos
+          type="file"
+          hidden
+          multiple
+          accept=".pdf,.txt,image/*"
+          (change)="onDocumentosYFotosJalados($event)" />
+
+        <div class="files-list" *ngIf="documentosSoporte.length > 0">
+          <div class="file-chip" *ngFor="let doc of documentosSoporte; let i = index">
+            <span>📘 {{ doc.name }}</span>
+            <button type="button" (click)="quitarDocumento(i)">✕</button>
+          </div>
+        </div>
+
+        <div class="thumbs-grid" *ngIf="previewsFotos.length > 0">
+          <div class="thumb-item" *ngFor="let src of previewsFotos; let i = index">
+            <img [src]="src" alt="Vista previa" />
+            <button type="button" class="btn-remove-img" (click)="quitarFoto(i)">✕</button>
+          </div>
+        </div>
+
+        <small *ngIf="documentosSoporte.length === 0 && previewsFotos.length === 0" class="hint">
+          Selecciona juntos los PDFs/catálogos técnicos y fotografías del artículo.
+        </small>
+      </div>
+
+      <!-- DATOS BÁSICOS Y PROMPT -->
+      <div class="form-row">
+        <div class="form-group">
+          <label>Nombre del artículo</label>
+          <input type="text" [(ngModel)]="nombreProducto" placeholder="Ej. Luminaria Solar LED 100W" />
+        </div>
+        <div class="form-group">
+          <label>Marca / Modelo</label>
+          <input type="text" [(ngModel)]="marcaModelo" placeholder="Ej. Solux Pro-100" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>📝 Descripción técnica / Instrucciones para la IA</label>
+        <textarea
+          rows="5"
+          [(ngModel)]="descripcion"
+          placeholder="Escribe especificaciones clave o indicaciones para el prompt (ej. 'Extrae las tablas eléctricas del PDF adjunto y redacta con tono de licitación pública')..."></textarea>
+      </div>
+
+      <button
+        type="button"
+        class="btn-primary btn-ejecutar"
+        (click)="generarFicha()"
+        [disabled]="generando">
+        {{ generando ? '⏳ Procesando documentos con IA...' : '🚀 Ejecutar Prompt y Generar Ficha Técnica' }}
+      </button>
+    </section>
+
+    <!-- PANEL DERECHO: VISTA PREVIA EDITABLE / IMPRIMIBLE -->
+    <section class="card preview-panel">
+      <div class="preview-toolbar no-print" *ngIf="fichaGenerada">
+        <span>✅ Ficha lista (puedes editar textos directamente antes de exportar)</span>
+        <div class="actions">
+          <button type="button" class="btn-secondary" (click)="exportarWord()">📘 Descargar Word (.docx)</button>
+          <button type="button" class="btn-dark" (click)="imprimirPDF()">🖨️ Imprimir / Guardar PDF</button>
+        </div>
+      </div>
+
+      <div *ngIf="!fichaGenerada && !generando" class="empty-state">
+        <p>Jala tus documentos y presiona <strong>Ejecutar Prompt y Generar Ficha Técnica</strong> para visualizar aquí el resultado.</p>
+      </div>
+
+      <div *ngIf="generando" class="empty-state">
+        <p>🤖 Analizando el ejemplo, fotografías y documentación técnica con Gemini...</p>
+      </div>
+
+      <article class="documento-ficha" *ngIf="fichaGenerada">
+        <div class="ficha-header">
+          <span class="badge-ref">{{ fichaGenerada.codigo_referencia }}</span>
+          <h2 contenteditable="true">{{ fichaGenerada.titulo_ficha }}</h2>
+          <p class="subtitulo" contenteditable="true">{{ fichaGenerada.subtitulo }}</p>
+        </div>
+
+        <div class="ficha-bloque">
+          <h3>Descripción General</h3>
+          <p contenteditable="true">{{ fichaGenerada.resumen_ejecutivo }}</p>
+        </div>
+
+        <div class="ficha-fotos" *ngIf="fichaGenerada.fotos_urls?.length > 0">
+          <figure *ngFor="let url of fichaGenerada.fotos_urls; let i = index">
+            <img [src]="fichasService.baseUrl + url" alt="Foto producto" />
+            <figcaption contenteditable="true">{{ fichaGenerada.pies_de_foto?.[i] || 'Vista del artículo' }}</figcaption>
+          </figure>
+        </div>
+
+        <div class="ficha-bloque" *ngFor="let sec of fichaGenerada.secciones">
+          <h3 contenteditable="true">{{ sec.titulo_seccion }}</h3>
+
+          <table *ngIf="sec.tipo === 'tabla'" class="tabla-especificaciones">
+            <tbody>
+              <tr *ngFor="let fila of sec.filas">
+                <th contenteditable="true">{{ fila.parametro }}</th>
+                <td contenteditable="true">{{ fila.valor }}</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <ul *ngIf="sec.tipo === 'lista'">
+            <li *ngFor="let item of sec.items" contenteditable="true">{{ item }}</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+  </div>
+</div>

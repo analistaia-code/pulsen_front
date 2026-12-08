@@ -1,0 +1,272 @@
+.errores-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.kpis {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.kpi {
+  background: #fff;
+  padding: 0.75rem 1.2rem;
+  border-radius: 10px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  border-left: 4px solid #2563eb;
+
+  span {
+    display: block;
+    font-size: 0.78rem;
+    color: #64748b;
+  }
+
+  strong {
+    font-size: 1.25rem;
+  }
+
+  &.prac {
+    border-left-color: #d97706;
+  }
+
+  &.open {
+    border-left-color: #dc2626;
+  }
+}
+
+.layout-grid {
+  display: grid;
+  grid-template-columns: 350px 1fr;
+  gap: 1.25rem;
+
+  @media (max-width: 960px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.card {
+  background: #fff;
+  padding: 1.25rem;
+  border-radius: 12px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+  overflow-x: auto;
+}
+
+.form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+
+  label {
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+
+  input,
+  select,
+  textarea {
+    padding: 0.5rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    width: 100%;
+    box-sizing: border-box;
+  }
+}
+
+.row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.btn-primary {
+  background: #1d4ed8;
+  color: #fff;
+  border: none;
+  padding: 0.65rem;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  margin-top: 0.4rem;
+
+  &:disabled {
+    background: #94a3b8;
+  }
+}
+
+.filters {
+  display: flex;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+  align-items: center;
+
+  select {
+    padding: 0.45rem 0.7rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+  }
+}
+
+.btn-excel {
+  background: #15803d;
+  color: #fff;
+  border: none;
+  padding: 0.45rem 0.9rem;
+  border-radius: 6px;
+  font-weight: 600;
+  cursor: pointer;
+  margin-left: auto;
+
+  &:hover {
+    background: #166534;
+  }
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+
+  th,
+  td {
+    text-align: left;
+    padding: 0.7rem;
+    border-bottom: 1px solid #e2e8f0;
+    vertical-align: top;
+  }
+
+  th {
+    background: #f8fafc;
+  }
+}
+
+.badge {
+  display: inline-block;
+  background: #dbeafe;
+  color: #1e40af;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+
+  &.prac {
+    background: #fef3c7;
+    color: #92400e;
+  }
+}
+
+.sev {
+  display: inline-block;
+  margin-top: 0.25rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.1rem 0.45rem;
+  border-radius: 4px;
+
+  &.leve {
+    background: #f1f5f9;
+    color: #475569;
+  }
+
+  &.moderado {
+    background: #ffedd5;
+    color: #c2410c;
+  }
+
+  &.grave {
+    background: #fee2e2;
+    color: #b91c1c;
+  }
+}
+
+.desc {
+  margin: 0.25rem 0;
+  color: #334155;
+}
+
+.corr {
+  display: block;
+  color: #15803d;
+  font-weight: 500;
+}
+
+.doc-link {
+  display: inline-block;
+  margin-top: 0.3rem;
+  font-size: 0.78rem;
+  color: #1d4ed8;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.status-sel {
+  padding: 0.35rem;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  font-size: 0.8rem;
+}
+
+.btn-del {
+  background: #fee2e2;
+  border: 1px solid #fca5a5;
+  border-radius: 6px;
+  padding: 0.3rem 0.5rem;
+  cursor: pointer;
+}
+
+.alert {
+  background: #f0fdf4;
+  color: #15803d;
+  padding: 0.55rem;
+  border-radius: 6px;
+  margin-bottom: 0.7rem;
+  font-size: 0.84rem;
+}
+
+.empty {
+  text-align: center;
+  color: #94a3b8;
+  padding: 1.5rem;
+}
+
+
+.form-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+
+  .btn-primary {
+    flex: 1;
+    margin-top: 0;
+  }
+}
+
+.btn-secondary {
+  background: #e2e8f0;
+  color: #334155;
+  border: none;
+  padding: 0.65rem 0.9rem;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+tr.row-editing {
+  background: #eff6ff;
+}
+
+.actions-cell {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.btn-edit {
+  background: #e0f2fe;
+  border: 1px solid #bae6fd;
+  border-radius: 6px;
+  padding: 0.3rem 0.5rem;
+  cursor: pointer;
+}

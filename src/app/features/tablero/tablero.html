@@ -1,0 +1,299 @@
+<div class="tablero-wrap">
+  <!-- Resumen rápido + Botón crear -->
+  <div class="top-header">
+    <div class="kpis">
+      <div class="kpi"><span>En Curso / Pendientes</span><strong>{{ contadores().pendientes }}</strong></div>
+      <div class="kpi warn"><span>Validados por Usuario</span><strong>{{ contadores().validados }}</strong></div>
+      <div class="kpi ok"><span>Cerrados</span><strong>{{ contadores().cerrados }}</strong></div>
+    </div>
+
+    <div style="display: flex; gap: 0.65rem; flex-wrap: wrap;">
+      <button class="btn-excel" (click)="exportarExcel()">📊 Exportar Excel</button>
+      <button class="btn-primary" (click)="abrirModalCrear()">+ Nuevo Pendiente</button>
+    </div>
+  </div>
+
+<!-- Filtros (El Admin ve selector por persona) -->
+  <div class="filters-bar">
+    @if (auth.esAdmin()) {
+      <div class="filter-group">
+        <label>Persona:</label>
+        <select [ngModel]="filtroPersonaId()" (ngModelChange)="filtroPersonaId.set($event); cargarPendientes()">
+          <option value="">Todas las personas</option>
+          @for (u of usuarios(); track u.id) {
+            <option [value]="u.id">{{ u.nombre_completo }}</option>
+          }
+        </select>
+      </div>
+    }
+
+    <div class="filter-group">
+      <label>Estatus:</label>
+      <select [ngModel]="filtroEstatus()" (ngModelChange)="filtroEstatus.set($event); cargarPendientes()">
+        <option value="">Todos los estatus</option>
+        <option value="PENDIENTE">🟡 Pendiente</option>
+        <option value="EN_PROCESO">🔵 En Proceso</option>
+        <option value="VALIDADO_USUARIO">🟣 Validado (Por Cerrar)</option>
+        <option value="CERRADO">🟢 Cerrado</option>
+      </select>
+    </div>
+
+    <div class="filter-group search-group">
+      <input
+        type="text"
+        class="search-input"
+        placeholder="🔍 Buscar por título, descripción, responsable..."
+        [value]="busqueda()"
+        (input)="busqueda.set($any($event.target).value)"
+      />
+      @if (busqueda()) {
+        <button type="button" class="btn-clear" (click)="busqueda.set('')">✕</button>
+      }
+    </div>
+  </div>
+
+  @if (mensaje(); as msg) {
+    <div [class]="msg.tipo === 'ok' ? 'alert-ok' : 'alert-err'">{{ msg.texto }}</div>
+  }
+
+  <!-- Lista / Tabla de Pendientes -->
+  <div class="card">
+    <table>
+      <thead>
+        <tr>
+          <th>Prioridad</th>
+          <th>Pendiente</th>
+          @if (auth.esAdmin()) { <th>Responsable</th> }
+          <th>Fecha Límite</th>
+          <th>Archivos</th>
+          <th>Estatus</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (p of pendientesFiltrados(); track p.id) {
+          <tr [class.row-closed]="p.estatus === 'CERRADO'">
+            <td><span class="prio-badge" [ngClass]="p.prioridad.toLowerCase()">{{ p.prioridad }}</span></td>
+            <td>
+              <strong class="title-link" (click)="abrirDetalle(p.id)">{{ p.titulo }}</strong>
+              @if (p.descripcion) { <small>{{ p.descripcion | slice:0:80 }}{{ p.descripcion.length > 80 ? '...' : '' }}</small> }
+            </td>
+            @if (auth.esAdmin()) { <td>{{ p.asignado_nombre }}</td> }
+            <td>{{ p.fecha_limite ? (p.fecha_limite | date:'dd/MM/yyyy') : 'Sin fecha' }}</td>
+            <td>📎 {{ p.total_documentos }} | 💬 {{ p.total_comentarios }}</td>
+            <td><span class="status-badge" [ngClass]="p.estatus.toLowerCase()">{{ p.estatus.replace('_', ' ') }}</span></td>
+            <td class="actions-cell">
+              <button class="btn-sm" (click)="abrirDetalle(p.id)">Abrir / Docs</button>
+
+              @if (p.estatus !== 'VALIDADO_USUARIO' && p.estatus !== 'CERRADO') {
+                <button class="btn-sm btn-val" (click)="validarTerminado(p.id)" title="Validar que ya está terminado">
+                  ✅ Validar
+                </button>
+              }
+
+              @if (auth.esAdmin() && p.estatus !== 'CERRADO') {
+                <button class="btn-sm btn-close-task" (click)="cerrarDefinitivo(p.id)" title="Cerrar pendiente">
+                  🔒 Cerrar
+                </button>
+              }
+
+              @if (auth.esAdmin()) {
+                <button class="btn-sm btn-del" (click)="eliminarPendiente(p.id)" title="Eliminar pendiente">🗑️</button>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="7" class="empty">No hay pendientes registrados con los filtros actuales.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <!-- MODAL: CREAR NUEVO PENDIENTE -->
+  @if (modalCrearAbierto()) {
+    <div class="modal-backdrop" (click)="modalCrearAbierto.set(false)">
+      <div class="modal-box" (click)="$event.stopPropagation()">
+        <div class="modal-head">
+          <h3>➕ Nuevo Pendiente</h3>
+          <button (click)="modalCrearAbierto.set(false)" class="btn-x">✕</button>
+        </div>
+
+        <div class="form-stack">
+          @if (auth.esAdmin()) {
+            <label>Asignar a Persona *</label>
+            <select [(ngModel)]="nuevoForm.asignado_a">
+              @for (u of usuarios(); track u.id) {
+                <option [value]="u.id">{{ u.nombre_completo }}</option>
+              }
+            </select>
+          }
+
+          <label>Título del Pendiente *</label>
+          <input type="text" [(ngModel)]="nuevoForm.titulo" placeholder="Ej. Entregar reporte mensual de gastos" />
+
+          <label>Descripción / Instrucciones</label>
+          <textarea rows="3" [(ngModel)]="nuevoForm.descripcion" placeholder="Detalles adicionales..."></textarea>
+
+          <div class="row-2">
+            <div>
+              <label>Prioridad</label>
+              <select [(ngModel)]="nuevoForm.prioridad">
+                <option value="BAJA">Baja</option>
+                <option value="MEDIA">Media</option>
+                <option value="ALTA">Alta</option>
+                <option value="URGENTE">Urgente</option>
+              </select>
+            </div>
+            <div>
+              <label>Fecha Límite</label>
+              <input type="date" [(ngModel)]="nuevoForm.fecha_limite" />
+            </div>
+          </div>
+
+          <label>Adjuntar Documentos (Opcional)</label>
+          <input type="file" multiple (change)="onFilesCrear($event)" />
+        </div>
+
+        <div class="modal-footer">
+          <button class="btn-cancel" (click)="modalCrearAbierto.set(false)">Cancelar</button>
+          <button class="btn-primary" (click)="guardarNuevoPendiente()" [disabled]="!nuevoForm.titulo.trim()">
+            Crear Pendiente
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- MODAL DETALLE: DOCUMENTOS, SEGUIMIENTO, VALIDACIÓN Y EDICIÓN ADMIN -->
+  @if (detalleAbierto(); as det) {
+    <div class="modal-backdrop" (click)="detalleAbierto.set(null)">
+      <div class="modal-box modal-lg" (click)="$event.stopPropagation()">
+        <div class="modal-head">
+          <div>
+            <span class="prio-badge" [ngClass]="det.pendiente.prioridad.toLowerCase()">{{ det.pendiente.prioridad }}</span>
+            <span class="status-badge" [ngClass]="det.pendiente.estatus.toLowerCase()">{{ det.pendiente.estatus }}</span>
+          </div>
+          <div style="display: flex; gap: 0.5rem;">
+            @if (auth.esAdmin()) {
+              <button class="btn-sm" (click)="modoEdicionAdmin.set(!modoEdicionAdmin())">
+                {{ modoEdicionAdmin() ? 'Cancelar Edición' : '✏️ Editar' }}
+              </button>
+            }
+            <button (click)="detalleAbierto.set(null)" class="btn-x">✕</button>
+          </div>
+        </div>
+
+        <!-- Vista normal vs Formulario Edición Admin -->
+        @if (!modoEdicionAdmin()) {
+          <h2>{{ det.pendiente.titulo }}</h2>
+          <p class="meta">Responsable: <strong>{{ det.pendiente.asignado_nombre }}</strong> • Creado por: {{ det.pendiente.creador_nombre }}</p>
+          @if (det.pendiente.descripcion) { <p class="desc-box">{{ det.pendiente.descripcion }}</p> }
+        } @else {
+          <div class="form-stack edit-box">
+            <label>Título</label>
+            <input type="text" [(ngModel)]="editForm.titulo" />
+            <label>Descripción</label>
+            <textarea rows="2" [(ngModel)]="editForm.descripcion"></textarea>
+            <div class="row-2">
+              <div>
+                <label>Responsable</label>
+                <select [(ngModel)]="editForm.asignado_a">
+                  @for (u of usuarios(); track u.id) { <option [value]="u.id">{{ u.nombre_completo }}</option> }
+                </select>
+              </div>
+              <div>
+                <label>Estatus</label>
+                <select [(ngModel)]="editForm.estatus">
+                  <option value="PENDIENTE">PENDIENTE</option>
+                  <option value="EN_PROCESO">EN_PROCESO</option>
+                  <option value="VALIDADO_USUARIO">VALIDADO_USUARIO</option>
+                  <option value="CERRADO">CERRADO</option>
+                </select>
+              </div>
+            </div>
+            <div class="row-2">
+              <div>
+                <label>Prioridad</label>
+                <select [(ngModel)]="editForm.prioridad">
+                  <option value="BAJA">BAJA</option>
+                  <option value="MEDIA">MEDIA</option>
+                  <option value="ALTA">ALTA</option>
+                  <option value="URGENTE">URGENTE</option>
+                </select>
+              </div>
+              <div>
+                <label>Fecha Límite</label>
+                <input type="date" [(ngModel)]="editForm.fecha_limite" />
+              </div>
+            </div>
+            <button class="btn-primary" (click)="guardarEdicionAdmin()">Guardar Cambios</button>
+          </div>
+        }
+
+        <div class="detail-grid">
+          <!-- Columna Izquierda: Documentos y Evidencias -->
+          <div class="sub-panel">
+            <h4>📎 Documentos y Evidencias ({{ det.documentos.length }})</h4>
+
+            <div class="upload-mini">
+              <select [(ngModel)]="tipoDocumentoSubida">
+                <option value="EVIDENCIA">Evidencia de Terminación</option>
+                <option value="INSUMO">Documento de Apoyo</option>
+              </select>
+              <input type="file" multiple (change)="onFilesDetalle($event)" />
+              <button class="btn-primary" (click)="subirArchivosEnDetalle()" [disabled]="archivosSubirDetalle().length === 0">
+                Subir
+              </button>
+            </div>
+
+            <ul class="doc-list">
+              @for (doc of det.documentos; track doc.id) {
+                <li>
+                  <div>
+                    <span class="doc-tag">{{ doc.tipo_documento }}</span>
+                    <a [href]="baseUrl + doc.archivo_url" target="_blank">{{ doc.nombre_original }}</a>
+                    <small>Por {{ doc.subido_por_nombre }} • {{ doc.created_at | date:'dd/MM HH:mm' }}</small>
+                  </div>
+                </li>
+              } @empty {
+                <li class="empty-mini">Sin documentos cargados aún.</li>
+              }
+            </ul>
+          </div>
+
+          <!-- Columna Derecha: Bitácora / Comentarios -->
+          <div class="sub-panel">
+            <h4>💬 Seguimiento ({{ det.comentarios.length }})</h4>
+            <div class="chat-box">
+              @for (c of det.comentarios; track c.id) {
+                <div class="msg-item">
+                  <strong>{{ c.autor_nombre }}</strong> <small>{{ c.created_at | date:'dd/MM HH:mm' }}</small>
+                  <p>{{ c.comentario }}</p>
+                </div>
+              } @empty {
+                <p class="empty-mini">Sin comentarios de seguimiento.</p>
+              }
+            </div>
+            <div class="chat-input">
+              <input type="text" [(ngModel)]="nuevoComentario" placeholder="Escribir avance o nota..." (keydown.enter)="enviarComentario()" />
+              <button class="btn-sm" (click)="enviarComentario()">Enviar</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Barra inferior de acciones de cierre / validación -->
+        <div class="modal-footer">
+          @if (det.pendiente.estatus !== 'VALIDADO_USUARIO' && det.pendiente.estatus !== 'CERRADO') {
+            <button class="btn-val-lg" (click)="validarTerminado(det.pendiente.id)">✅ Validar como Terminado</button>
+          }
+          @if (auth.esAdmin() && det.pendiente.estatus !== 'CERRADO') {
+            <button class="btn-close-lg" (click)="cerrarDefinitivo(det.pendiente.id)">🔒 Cerrar Pendiente</button>
+          }
+          @if (auth.esAdmin()) {
+            <button class="btn-del-lg" (click)="eliminarPendiente(det.pendiente.id)">🗑️ Eliminar</button>
+          }
+        </div>
+      </div>
+    </div>
+  }
+</div>

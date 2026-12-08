@@ -1,0 +1,134 @@
+<div class="grid-users">
+  <!-- Panel izquierdo: Formulario Crear / Editar -->
+  <div class="card">
+    <h3>{{ editandoId() ? '✏️ Editar Persona' : '➕ Registrar Persona' }}</h3>
+
+    @if (mensaje()) {
+      <div class="alert" [class.error]="esError()">{{ mensaje() }}</div>
+    }
+
+    <form (ngSubmit)="guardar()" class="form-stack">
+      <label>Nombre completo *</label>
+      <input
+        type="text"
+        [(ngModel)]="form.nombre_completo"
+        name="nombre"
+        placeholder="Ej. Laura Gómez"
+        required
+      />
+
+      <label>Correo electrónico *</label>
+      <input
+        type="email"
+        [(ngModel)]="form.email"
+        name="email"
+        placeholder="laura@empresa.mx"
+        required
+      />
+
+      <label>WhatsApp (con código de país, opcional)</label>
+      <input
+        type="text"
+        [(ngModel)]="form.telefono"
+        name="telefono"
+        placeholder="Ej. 5215512345678"
+      />
+
+      <label>
+        {{ editandoId() ? 'Nueva contraseña (opcional)' : 'Contraseña temporal *' }}
+      </label>
+      <input
+        type="text"
+        [(ngModel)]="form.password"
+        name="password"
+        [placeholder]="editandoId() ? 'Dejar vacío para conservar actual' : 'Ej. Laura2026*'"
+        [required]="!editandoId()"
+      />
+
+      <label>Rol en el sistema</label>
+      <select [(ngModel)]="form.rol" name="rol">
+        <option value="USUARIO">Usuario (Solo sus pendientes)</option>
+        <option value="ADMIN">Administrador (Control total)</option>
+      </select>
+
+      @if (editandoId()) {
+        <label class="checkbox-row">
+          <input type="checkbox" [(ngModel)]="form.activo" name="activo" />
+          Usuario activo en el sistema
+        </label>
+      }
+
+      <div class="form-actions">
+        <button type="submit" class="btn-primary">
+          {{ editandoId() ? 'Actualizar Datos' : 'Guardar Persona' }}
+        </button>
+
+        @if (editandoId()) {
+          <button type="button" class="btn-secondary" (click)="cancelarEdicion()">
+            Cancelar
+          </button>
+        }
+      </div>
+    </form>
+  </div>
+
+  <!-- Panel derecho: Tabla de Equipo -->
+  <div class="card">
+    <h3>👥 Equipo Registrado ({{ usuarios().length }})</h3>
+
+    <div class="table-responsive">
+      <table>
+        <thead>
+          <tr>
+            <th>Nombre</th>
+            <th>Correo</th>
+            <th>WhatsApp</th>
+            <th>Rol</th>
+            <th>Estado</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (u of usuarios(); track u.id) {
+            <tr [class.row-editing]="editandoId() === u.id">
+              <td><strong>{{ u.nombre_completo }}</strong></td>
+              <td>{{ u.email }}</td>
+              <td>{{ u.telefono || '—' }}</td>
+              <td>
+                <span class="badge" [class.admin]="u.rol === 'ADMIN'">{{ u.rol }}</span>
+              </td>
+              <td>
+                <button
+                  type="button"
+                  (click)="toggleActivo(u)"
+                  [class]="u.activo ? 'btn-on' : 'btn-off'"
+                  title="Clic para cambiar estado"
+                >
+                  {{ u.activo ? 'Activo' : 'Inactivo' }}
+                </button>
+              </td>
+              <td class="actions-cell">
+                <button
+                  type="button"
+                  class="btn-edit"
+                  (click)="seleccionarParaEditar(u)"
+                  title="Editar usuario"
+                >
+                  Editar
+                </button>
+                <button
+                  type="button"
+                  class="btn-delete"
+                  (click)="eliminar(u)"
+                  title="Eliminar usuario"
+                >
+                  Eliminar
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

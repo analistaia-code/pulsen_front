@@ -1,0 +1,310 @@
+<div class="licitaciones-container">
+  <!-- Encabezado y acciones principales -->
+  <div class="header-bar">
+    <div>
+      <h2>🏛️ Buscador y Gestión de Licitaciones</h2>
+      <p class="subtitle">Total encontradas: <strong>{{ totalRegistros }}</strong></p>
+    </div>
+    <div class="header-actions">
+      <button class="btn btn-outline" (click)="mostrarModalAlertas = true">
+        🔔 Alertas WhatsApp ({{ alertas.length }})
+      </button>
+      <button class="btn btn-primary" (click)="abrirModalAlta()">
+        + Nueva Licitación
+      </button>
+      <button
+        type="button"
+        class="btn-sync"
+        (click)="sincronizarPortales()"
+        [disabled]="sincronizando">
+        {{ sincronizando ? '⏳ Buscando en portales...' : '🔄 Buscar en portales ahora' }}
+      </button>
+    </div>
+  </div>
+
+  <!-- Barra de búsqueda y filtros -->
+  <div class="filtros-card">
+    <div class="filtros-grid">
+      <input
+        type="text"
+        class="input-busqueda"
+        placeholder="🔍 Buscar por folio, objeto, palabra clave o dependencia..."
+        [(ngModel)]="filtros.q"
+        (input)="onBuscarTecleando()"
+      />
+
+      <select [(ngModel)]="filtros.estatus" (change)="paginaActual = 1; buscar()">
+        <option value="">Todos los estatus</option>
+        <option value="VIGENTE">Vigente</option>
+        <option value="EN_PREPARACION">En preparación</option>
+        <option value="PRESENTADA">Presentada</option>
+        <option value="ADJUDICADA">Adjudicada</option>
+        <option value="NO_ADJUDICADA">No adjudicada</option>
+        <option value="DESCARTADA">Descartada</option>
+      </select>
+
+      <select [(ngModel)]="filtros.tipo" (change)="paginaActual = 1; buscar()">
+        <option value="">Todos los tipos</option>
+        <option value="LICITACION_PUBLICA">Licitación Pública</option>
+        <option value="INVITACION_A_3">Invitación a cuando menos 3</option>
+        <option value="ADJUDICACION_DIRECTA">Adjudicación Directa</option>
+        <option value="OTRO">Otro</option>
+      </select>
+
+      <input
+        type="text"
+        placeholder="Entidad (ej. CDMX, Jalisco)"
+        [(ngModel)]="filtros.entidad"
+        (keyup.enter)="paginaActual = 1; buscar()"
+      />
+
+      <button class="btn btn-secondary" (click)="limpiarFiltros()">Limpiar</button>
+    </div>
+  </div>
+
+  <!-- Tabla de resultados -->
+  <div class="tabla-wrapper">
+    <div *ngIf="cargando" class="estado-vacio">Cargando licitaciones...</div>
+
+    <div *ngIf="!cargando && licitaciones.length === 0" class="estado-vacio">
+      No se encontraron licitaciones con los filtros actuales.
+    </div>
+
+    <table *ngIf="!cargando && licitaciones.length > 0" class="tabla-licitaciones">
+      <thead>
+        <tr>
+          <th>Folio / Procedimiento</th>
+          <th>Objeto de la Licitación</th>
+          <th>Dependencia / Entidad</th>
+          <th>Fechas Clave</th>
+          <th>Estatus</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let lic of licitaciones">
+          <td>
+            <strong>{{ lic.numero_procedimiento }}</strong>
+            <div class="badge-tipo">{{ lic.tipo_contratacion.replace('_', ' ') }}</div>
+          </td>
+
+          <td class="col-titulo">
+            <div class="titulo-principal">{{ lic.titulo }}</div>
+            <small *ngIf="lic.resumen" class="resumen-texto">{{ lic.resumen }}</small>
+            <div class="enlaces-doc">
+              <a *ngIf="lic.url_origen" [href]="lic.url_origen" target="_blank">🔗 Portal oficial</a>
+              <a
+                *ngIf="lic.archivo_bases"
+                [href]="licitacionesService.uploadsUrl + '/' + lic.archivo_bases"
+                target="_blank"
+              >
+                📎 Ver bases
+              </a>
+            </div>
+          </td>
+
+          <td>
+            <div>{{ lic.dependencia }}</div>
+            <small class="texto-gris">📍 {{ lic.entidad_federativa }}</small>
+          </td>
+
+          <td class="col-fechas">
+            <div *ngIf="lic.fecha_junta_aclaraciones">
+              <small>Junta:</small> {{ lic.fecha_junta_aclaraciones | date:'dd/MM/yyyy HH:mm' }}
+            </div>
+            <div *ngIf="lic.fecha_apertura">
+              <strong>Apertura:</strong> {{ lic.fecha_apertura | date:'dd/MM/yyyy HH:mm' }}
+            </div>
+            <div *ngIf="!lic.fecha_apertura && !lic.fecha_junta_aclaraciones" class="texto-gris">
+              Sin fechas capturadas
+            </div>
+          </td>
+
+          <td>
+            <select
+              class="select-estatus"
+              [ngClass]="'est-' + lic.estatus"
+              [ngModel]="lic.estatus"
+              (ngModelChange)="cambiarEstatusRapido(lic, $event)"
+            >
+              <option value="VIGENTE">VIGENTE</option>
+              <option value="EN_PREPARACION">EN PREPARACIÓN</option>
+              <option value="PRESENTADA">PRESENTADA</option>
+              <option value="ADJUDICADA">ADJUDICADA</option>
+              <option value="NO_ADJUDICADA">NO ADJUDICADA</option>
+              <option value="DESCARTADA">DESCARTADA</option>
+            </select>
+          </td>
+
+          <td>
+            <button class="btn btn-convertir" (click)="abrirModalConvertir(lic)">
+              📌 Dar seguimiento
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- Paginación -->
+    <div *ngIf="totalPaginas > 1" class="paginacion">
+      <button [disabled]="paginaActual === 1" (click)="cambiarPagina(paginaActual - 1)">Anterior</button>
+      <span>Página {{ paginaActual }} de {{ totalPaginas }}</span>
+      <button [disabled]="paginaActual === totalPaginas" (click)="cambiarPagina(paginaActual + 1)">Siguiente</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 1: ALTA DE LICITACIÓN -->
+<div class="modal-backdrop" *ngIf="mostrarModalAlta">
+  <div class="modal-box modal-lg">
+    <h3>➕ Registrar Nueva Licitación</h3>
+
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Número de Procedimiento *</label>
+        <input type="text" [(ngModel)]="nuevaLicitacion.numero_procedimiento" placeholder="Ej. LA-012000991-E45-2026" />
+      </div>
+
+      <div class="form-group">
+        <label>Tipo de Contratación</label>
+        <select [(ngModel)]="nuevaLicitacion.tipo_contratacion">
+          <option value="LICITACION_PUBLICA">Licitación Pública</option>
+          <option value="INVITACION_A_3">Invitación a cuando menos 3</option>
+          <option value="ADJUDICACION_DIRECTA">Adjudicación Directa</option>
+          <option value="OTRO">Otro</option>
+        </select>
+      </div>
+
+      <div class="form-group full-width">
+        <label>Título / Objeto de la Licitación *</label>
+        <input type="text" [(ngModel)]="nuevaLicitacion.titulo" placeholder="Descripción corta del servicio o bien requerido" />
+      </div>
+
+      <div class="form-group">
+        <label>Dependencia Convocante *</label>
+        <input type="text" [(ngModel)]="nuevaLicitacion.dependencia" placeholder="Ej. IMSS, CFE, Secretaría de Salud" />
+      </div>
+
+      <div class="form-group">
+        <label>Entidad Federativa</label>
+        <input type="text" [(ngModel)]="nuevaLicitacion.entidad_federativa" placeholder="Nacional / CDMX / Estado" />
+      </div>
+
+      <div class="form-group">
+        <label>Fecha Junta de Aclaraciones</label>
+        <input type="datetime-local" [(ngModel)]="nuevaLicitacion.fecha_junta_aclaraciones" />
+      </div>
+
+      <div class="form-group">
+        <label>Fecha Apertura de Propuestas</label>
+        <input type="datetime-local" [(ngModel)]="nuevaLicitacion.fecha_apertura" />
+      </div>
+
+      <div class="form-group">
+        <label>Enlace Portal Oficial (URL)</label>
+        <input type="url" [(ngModel)]="nuevaLicitacion.url_origen" placeholder="https://..." />
+      </div>
+
+      <div class="form-group">
+        <label>Adjuntar Bases (PDF / Word / ZIP)</label>
+        <input type="file" (change)="onArchivoSeleccionado($event)" />
+      </div>
+
+      <div class="form-group full-width">
+        <label>Notas / Resumen Técnico</label>
+        <textarea rows="3" [(ngModel)]="nuevaLicitacion.resumen"></textarea>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-secondary" (click)="mostrarModalAlta = false">Cancelar</button>
+      <button class="btn btn-primary" [disabled]="guardando" (click)="guardarLicitacion()">
+        {{ guardando ? 'Guardando...' : 'Guardar Licitación' }}
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 2: CONVERTIR A PENDIENTE -->
+<div class="modal-backdrop" *ngIf="mostrarModalConvertir && licitacionSeleccionada">
+  <div class="modal-box">
+    <h3>📌 Convertir Licitación en Pendiente</h3>
+    <p class="texto-gris">
+      Se creará una tarea en el módulo de Pendientes para:
+      <strong>{{ licitacionSeleccionada.numero_procedimiento }}</strong>
+    </p>
+
+    <div class="form-group">
+      <label>Asignar responsable *</label>
+      <select [(ngModel)]="formConvertir.asignado_a">
+        <option *ngFor="let u of usuarios" [ngValue]="u.id">{{ u.nombre_completo }}</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label>Prioridad</label>
+      <select [(ngModel)]="formConvertir.prioridad">
+        <option value="URGENTE">URGENTE</option>
+        <option value="ALTA">ALTA</option>
+        <option value="MEDIA">MEDIA</option>
+        <option value="BAJA">BAJA</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label>Fecha límite de entrega interna</label>
+      <input type="datetime-local" [(ngModel)]="formConvertir.fecha_limite" />
+    </div>
+
+    <div class="form-group">
+      <label>Indicaciones adicionales</label>
+      <textarea rows="3" [(ngModel)]="formConvertir.notas_extra" placeholder="Ej. Revisar anexo técnico y cotizar partidas 1 a 5"></textarea>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-secondary" (click)="mostrarModalConvertir = false">Cancelar</button>
+      <button class="btn btn-primary" [disabled]="guardando" (click)="confirmarConversion()">
+        {{ guardando ? 'Creando...' : 'Crear Pendiente y Notificar' }}
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 3: ALERTAS DE WHATSAPP POR PALABRA CLAVE -->
+<div class="modal-backdrop" *ngIf="mostrarModalAlertas">
+  <div class="modal-box">
+    <h3>🔔 Mis Alertas Automáticas por WhatsApp</h3>
+    <p class="texto-gris">
+      Cuando se registre una licitación que coincida con estas palabras clave, recibirás un WhatsApp automático.
+    </p>
+
+    <div class="alerta-form-row">
+      <input
+        type="text"
+        placeholder="Palabra clave (ej. software, mantenimiento)"
+        [(ngModel)]="nuevaAlerta.palabra_clave"
+      />
+      <input
+        type="text"
+        placeholder="Entidad (opcional)"
+        [(ngModel)]="nuevaAlerta.entidad_federativa"
+      />
+      <button class="btn btn-primary" (click)="agregarAlerta()">Agregar</button>
+    </div>
+
+    <ul class="lista-alertas">
+      <li *ngFor="let a of alertas">
+        <span>
+          <strong>"{{ a.palabra_clave }}"</strong>
+          <small *ngIf="a.entidad_federativa"> — {{ a.entidad_federativa }}</small>
+        </span>
+        <button class="btn-eliminar-sm" (click)="borrarAlerta(a.id)">✕</button>
+      </li>
+      <li *ngIf="alertas.length === 0" class="texto-gris">Aún no tienes palabras clave configuradas.</li>
+    </ul>
+
+    <div class="modal-footer">
+      <button class="btn btn-secondary" (click)="mostrarModalAlertas = false">Cerrar</button>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,29 @@
+@if (auth.usuario(); as user) {
+  <header class="navbar">
+    <div class="brand">
+      <strong>✅ Control de Pendientes</strong>
+      <span class="role-badge" [class.admin]="auth.esAdmin()">
+        {{ auth.esAdmin() ? 'Administrador' : 'Usuario' }}
+      </span>
+    </div>
+
+    <nav class="nav-links">
+      <a routerLink="/tablero" routerLinkActive="active">📋 Tablero de Seguimiento</a>
+      <a routerLink="/fichas" routerLinkActive="active"> 🗂️ Fichas Técnicas</a>
+      @if (auth.esAdmin()) {
+        <a routerLink="/usuarios" routerLinkActive="active">👥 Personas</a>
+        <a routerLink="/errores" routerLinkActive="active">⚠️ Bitácora de Errores</a>
+        <a routerLink="/licitaciones" routerLinkActive="active">🏛️ Licitaciones</a>
+      }
+    </nav>
+
+    <div class="user-info">
+      <span>{{ user.nombre_completo }}</span>
+      <button (click)="auth.logout()" class="btn-logout">Salir</button>
+    </div>
+  </header>
+}
+
+<main class="main-wrap">
+  <router-outlet />
+</main>

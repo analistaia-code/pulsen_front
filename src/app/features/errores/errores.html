@@ -1,0 +1,161 @@
+<div class="errores-wrap">
+  <!-- KPIs superiores -->
+  <div class="kpis">
+    <div class="kpi doc"><span>📄 Errores Documentales</span><strong>{{ resumen().documentales }}</strong></div>
+    <div class="kpi prac"><span>⚙️ Errores Prácticos</span><strong>{{ resumen().practicos }}</strong></div>
+    <div class="kpi open"><span>⚠️ Abiertos / En Seguimiento</span><strong>{{ resumen().abiertos }}</strong></div>
+  </div>
+
+  <div class="layout-grid">
+    <!-- Panel Izquierdo: Formulario de Registro / Edición -->
+    <div class="card">
+      <h3>{{ editandoId() ? '✏️ Editar Incidencia' : '➕ Registrar Incidencia' }}</h3>
+      @if (mensaje()) { <div class="alert">{{ mensaje() }}</div> }
+
+      <form (ngSubmit)="guardar()" class="form-stack">
+        <label>Persona Involucrada *</label>
+        <select [(ngModel)]="form.usuario_id" name="usuario_id" required>
+          <option value="">Selecciona una persona...</option>
+          @for (u of usuarios(); track u.id) {
+            <option [value]="u.id">{{ u.nombre_completo }}</option>
+          }
+        </select>
+
+        <div class="row-2">
+          <div>
+            <label>Tipo de Error *</label>
+            <select [(ngModel)]="form.tipo_error" name="tipo_error">
+              <option value="DOCUMENTAL">📄 Documental</option>
+              <option value="PRACTICO">⚙️ Práctico</option>
+            </select>
+          </div>
+          <div>
+            <label>Severidad</label>
+            <select [(ngModel)]="form.severidad" name="severidad">
+              <option value="LEVE">Leve</option>
+              <option value="MODERADO">Moderado</option>
+              <option value="GRAVE">Grave</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row-2">
+          <div>
+            <label>Fecha del Evento *</label>
+            <input type="date" [(ngModel)]="form.fecha_incidencia" name="fecha_incidencia" required />
+          </div>
+          @if (editandoId()) {
+            <div>
+              <label>Estatus</label>
+              <select [(ngModel)]="form.estatus" name="estatus">
+                <option value="ABIERTO">Abierto</option>
+                <option value="EN_SEGUIMIENTO">En Seguimiento</option>
+                <option value="RESUELTO">Resuelto</option>
+              </select>
+            </div>
+          }
+        </div>
+
+        <label>Título Corto del Error *</label>
+        <input type="text" [(ngModel)]="form.titulo" name="titulo" placeholder="Ej. Firma faltante en Anexo Técnico" required />
+
+        <label>Descripción Detallada *</label>
+        <textarea rows="3" [(ngModel)]="form.descripcion" name="descripcion" placeholder="¿Qué ocurrió exactamente?" required></textarea>
+
+        <label>Acción Correctiva / Retroalimentación</label>
+        <textarea rows="2" [(ngModel)]="form.accion_correctiva" name="accion_correctiva" placeholder="¿Cómo se corrigió o qué se acordó?"></textarea>
+
+        <label>{{ editandoId() ? 'Reemplazar Evidencia (Opcional)' : 'Archivo de Evidencia (Opcional)' }}</label>
+        <input type="file" (change)="onFile($event)" />
+
+        <div class="form-actions">
+          <button type="submit" class="btn-primary" [disabled]="!form.usuario_id || !form.titulo.trim() || !form.descripcion.trim()">
+            {{ editandoId() ? 'Actualizar Registro' : 'Guardar en Bitácora' }}
+          </button>
+          @if (editandoId()) {
+            <button type="button" class="btn-secondary" (click)="cancelarEdicion()">Cancelar</button>
+          }
+        </div>
+      </form>
+    </div>
+
+    <!-- Panel Derecho: Historial, Filtros y Exportación -->
+    <div class="card">
+      <div class="filters">
+        <select [ngModel]="filtroPersona()" (ngModelChange)="filtroPersona.set($event); cargarErrores()">
+          <option value="">Todas las personas</option>
+          @for (u of usuarios(); track u.id) {
+            <option [value]="u.id">{{ u.nombre_completo }}</option>
+          }
+        </select>
+
+        <select [ngModel]="filtroTipo()" (ngModelChange)="filtroTipo.set($event); cargarErrores()">
+          <option value="">Todos los tipos</option>
+          <option value="DOCUMENTAL">📄 Documental</option>
+          <option value="PRACTICO">⚙️ Práctico</option>
+        </select>
+
+        <select [ngModel]="filtroEstatus()" (ngModelChange)="filtroEstatus.set($event); cargarErrores()">
+          <option value="">Todos los estatus</option>
+          <option value="ABIERTO">Abierto</option>
+          <option value="EN_SEGUIMIENTO">En Seguimiento</option>
+          <option value="RESUELTO">Resuelto</option>
+        </select>
+
+        <button type="button" class="btn-excel" (click)="exportarExcel()">
+          📊 Exportar Excel
+        </button>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Persona</th>
+            <th>Tipo / Severidad</th>
+            <th>Detalle y Acción Correctiva</th>
+            <th>Estatus</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (e of errores(); track e.id) {
+            <tr [class.row-editing]="editandoId() === e.id">
+              <td>{{ e.fecha_incidencia | date:'dd/MM/yyyy' }}</td>
+              <td><strong>{{ e.persona_nombre }}</strong></td>
+              <td>
+                <span class="badge" [class.prac]="e.tipo_error === 'PRACTICO'">
+                  {{ e.tipo_error === 'DOCUMENTAL' ? '📄 Documental' : '⚙️ Práctico' }}
+                </span>
+                <span class="sev" [ngClass]="e.severidad.toLowerCase()">{{ e.severidad }}</span>
+              </td>
+              <td>
+                <strong>{{ e.titulo }}</strong>
+                <p class="desc">{{ e.descripcion }}</p>
+                @if (e.accion_correctiva) {
+                  <small class="corr">✅ Corrección: {{ e.accion_correctiva }}</small>
+                }
+                @if (e.evidencia_url) {
+                  <a [href]="baseUrl + e.evidencia_url" target="_blank" class="doc-link">📎 {{ e.evidencia_nombre }}</a>
+                }
+              </td>
+              <td>
+                <select [value]="e.estatus" (change)="cambiarEstatus(e.id, $any($event.target).value)" class="status-sel">
+                  <option value="ABIERTO">Abierto</option>
+                  <option value="EN_SEGUIMIENTO">En Seguimiento</option>
+                  <option value="RESUELTO">Resuelto</option>
+                </select>
+              </td>
+              <td class="actions-cell">
+                <button type="button" class="btn-edit" (click)="seleccionarParaEditar(e)" title="Editar">✏️</button>
+                <button type="button" class="btn-del" (click)="eliminar(e.id)" title="Eliminar">🗑️</button>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="6" class="empty">Sin incidencias registradas con estos filtros.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
