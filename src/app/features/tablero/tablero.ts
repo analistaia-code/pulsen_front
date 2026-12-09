@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../core/auth.service';
+import { AREAS_EMPRESA } from '../../constants/areas';
 
 @Component({
   selector: 'app-tablero',
@@ -16,9 +17,11 @@ export class Tablero implements OnInit {
   private http = inject(HttpClient);
   auth = inject(AuthService);
   baseUrl = environment.baseUrl;
+  areas = AREAS_EMPRESA;
 
   pendientes = signal<any[]>([]);
   usuarios = signal<any[]>([]);
+  filtroArea = signal<string>('TODAS');
   filtroPersonaId = signal<string>('');
   filtroEstatus = signal<string>('');
   busqueda = signal<string>('');
@@ -27,38 +30,75 @@ export class Tablero implements OnInit {
   // Modal Nuevo Pendiente
   modalCrearAbierto = signal(false);
   archivosCrear = signal<File[]>([]);
-  nuevoForm = { titulo: '', descripcion: '', prioridad: 'MEDIA', fecha_limite: '', asignado_a: '' };
+  nuevoForm = {
+    titulo: '',
+    descripcion: '',
+    prioridad: 'MEDIA',
+    area: 'Proyectos',
+    fecha_limite: '',
+    asignado_a: ''
+  };
 
   // Panel Detalle / Seguimiento / Edición
   detalleAbierto = signal<any | null>(null);
   modoEdicionAdmin = signal(false);
-  editForm = { titulo: '', descripcion: '', prioridad: 'MEDIA', fecha_limite: '', asignado_a: 0, estatus: 'PENDIENTE' };
+  editForm = {
+    titulo: '',
+    descripcion: '',
+    prioridad: 'MEDIA',
+    area: 'Proyectos',
+    fecha_limite: '',
+    asignado_a: 0,
+    estatus: 'PENDIENTE'
+  };
   nuevoComentario = '';
   tipoDocumentoSubida = 'EVIDENCIA';
   archivosSubirDetalle = signal<File[]>([]);
 
-
+  // Lista filtrada por área + búsqueda de texto
   pendientesFiltrados = computed(() => {
+    const areaSel = this.filtroArea();
     const term = this.busqueda().trim().toLowerCase();
-    const lista = this.pendientes();
+    let lista = this.pendientes();
+
+    if (areaSel && areaSel !== 'TODAS') {
+      lista = lista.filter((p) => (p.area || 'Proyectos') === areaSel);
+    }
+
     if (!term) return lista;
 
     return lista.filter((p) =>
       p.titulo?.toLowerCase().includes(term) ||
       p.descripcion?.toLowerCase().includes(term) ||
       p.asignado_nombre?.toLowerCase().includes(term) ||
+      p.area?.toLowerCase().includes(term) ||
       p.prioridad?.toLowerCase().includes(term) ||
       p.estatus?.toLowerCase().includes(term)
     );
   });
 
+  // KPIs calculados sobre los pendientes visibles en el área actual
   contadores = computed(() => {
-    const lista = this.pendientes();
+    const areaSel = this.filtroArea();
+    const base = areaSel === 'TODAS'
+      ? this.pendientes()
+      : this.pendientes().filter((p) => (p.area || 'Proyectos') === areaSel);
+
     return {
-      pendientes: lista.filter((p) => p.estatus === 'PENDIENTE' || p.estatus === 'EN_PROCESO').length,
-      validados: lista.filter((p) => p.estatus === 'VALIDADO_USUARIO').length,
-      cerrados: lista.filter((p) => p.estatus === 'CERRADO').length
+      pendientes: base.filter((p) => p.estatus === 'PENDIENTE' || p.estatus === 'EN_PROCESO').length,
+      validados: base.filter((p) => p.estatus === 'VALIDADO_USUARIO').length,
+      cerrados: base.filter((p) => p.estatus === 'CERRADO').length
     };
+  });
+
+  // Contadores por cada pestaña de área
+  conteoPorArea = computed(() => {
+    const lista = this.pendientes();
+    const mapa: Record<string, number> = { TODAS: lista.length };
+    for (const a of this.areas) {
+      mapa[a] = lista.filter((p) => (p.area || 'Proyectos') === a).length;
+    }
+    return mapa;
   });
 
   ngOnInit() {
@@ -79,15 +119,38 @@ export class Tablero implements OnInit {
   }
 
   abrirModalCrear() {
+    const usuarioActual: any = this.auth.usuario();
+    const areaInicial = this.filtroArea() !== 'TODAS'
+      ? this.filtroArea()
+      : (usuarioActual?.area || 'Proyectos');
+
     this.nuevoForm = {
       titulo: '',
       descripcion: '',
       prioridad: 'MEDIA',
+      area: areaInicial,
       fecha_limite: '',
-      asignado_a: String(this.auth.usuario()?.id || '')
+      asignado_a: String(usuarioActual?.id || '')
     };
     this.archivosCrear.set([]);
     this.modalCrearAbierto.set(true);
+  }
+
+  // Cuando el Admin elige una persona, hereda su área automáticamente
+  onCambioResponsableCrear(usuarioId: string) {
+    this.nuevoForm.asignado_a = usuarioId;
+    const persona = this.usuarios().find((u) => String(u.id) === String(usuarioId));
+    if (persona?.area) {
+      this.nuevoForm.area = persona.area;
+    }
+  }
+
+  onCambioResponsableEditar(usuarioId: number) {
+    this.editForm.asignado_a = usuarioId;
+    const persona = this.usuarios().find((u) => Number(u.id) === Number(usuarioId));
+    if (persona?.area) {
+      this.editForm.area = persona.area;
+    }
   }
 
   onFilesCrear(event: Event) {
@@ -100,6 +163,7 @@ export class Tablero implements OnInit {
     fd.append('titulo', this.nuevoForm.titulo);
     fd.append('descripcion', this.nuevoForm.descripcion);
     fd.append('prioridad', this.nuevoForm.prioridad);
+    fd.append('area', this.nuevoForm.area);
     if (this.nuevoForm.fecha_limite) fd.append('fecha_limite', this.nuevoForm.fecha_limite);
     if (this.auth.esAdmin() && this.nuevoForm.asignado_a) fd.append('asignado_a', this.nuevoForm.asignado_a);
 
@@ -129,6 +193,7 @@ export class Tablero implements OnInit {
           titulo: p.titulo,
           descripcion: p.descripcion || '',
           prioridad: p.prioridad,
+          area: p.area || 'Proyectos',
           fecha_limite: p.fecha_limite ? p.fecha_limite.slice(0, 10) : '',
           asignado_a: p.asignado_a,
           estatus: p.estatus
@@ -218,8 +283,6 @@ export class Tablero implements OnInit {
     });
   }
 
-
-
   exportarExcel() {
     const params: any = {};
     if (this.auth.esAdmin() && this.filtroPersonaId()) {
@@ -227,6 +290,9 @@ export class Tablero implements OnInit {
     }
     if (this.filtroEstatus()) {
       params.estatus = this.filtroEstatus();
+    }
+    if (this.filtroArea() && this.filtroArea() !== 'TODAS') {
+      params.area = this.filtroArea();
     }
 
     this.http.get(`${environment.apiUrl}/pendientes/exportar/excel`, {
@@ -237,7 +303,10 @@ export class Tablero implements OnInit {
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = this.auth.esAdmin() ? 'Reporte_Pendientes_General.xlsx' : 'Mis_Pendientes.xlsx';
+        const sufijoArea = this.filtroArea() !== 'TODAS' ? `_${this.filtroArea().replace(/\s+/g, '_')}` : '';
+        a.download = this.auth.esAdmin()
+          ? `Reporte_Pendientes${sufijoArea}.xlsx`
+          : `Mis_Pendientes${sufijoArea}.xlsx`;
         a.click();
         window.URL.revokeObjectURL(url);
       },

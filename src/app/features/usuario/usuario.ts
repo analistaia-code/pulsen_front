@@ -2,6 +2,7 @@ import { Component, OnInit, signal, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { environment } from '../../../environments/environment';
+import { AREAS_EMPRESA } from '../../constants/areas';
 
 @Component({
   selector: 'app-usuarios',
@@ -13,6 +14,7 @@ import { environment } from '../../../environments/environment';
 export class Usuarios implements OnInit {
   private http = inject(HttpClient);
 
+  areas = AREAS_EMPRESA;
   usuarios = signal<any[]>([]);
   mensaje = signal('');
   esError = signal(false);
@@ -24,6 +26,7 @@ export class Usuarios implements OnInit {
     telefono: '',
     password: '',
     rol: 'USUARIO',
+    area: 'Proyectos',
     activo: true
   };
 
@@ -81,6 +84,7 @@ export class Usuarios implements OnInit {
       telefono: u.telefono || '',
       password: '',
       rol: u.rol,
+      area: u.area || 'Proyectos',
       activo: Boolean(u.activo)
     };
   }
@@ -96,6 +100,7 @@ export class Usuarios implements OnInit {
       email: u.email,
       telefono: u.telefono || '',
       rol: u.rol,
+      area: u.area || 'Proyectos',
       activo: !u.activo
     };
 
@@ -128,6 +133,7 @@ export class Usuarios implements OnInit {
       telefono: '',
       password: '',
       rol: 'USUARIO',
+      area: 'Proyectos',
       activo: true
     };
   }

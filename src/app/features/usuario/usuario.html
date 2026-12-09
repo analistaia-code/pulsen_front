@@ -45,6 +45,13 @@
         [required]="!editandoId()"
       />
 
+      <label>Área *</label>
+      <select [(ngModel)]="form.area" name="area" required>
+        @for (a of areas; track a) {
+          <option [value]="a">{{ a }}</option>
+        }
+      </select>
+
       <label>Rol en el sistema</label>
       <select [(ngModel)]="form.rol" name="rol">
         <option value="USUARIO">Usuario (Solo sus pendientes)</option>
@@ -82,6 +89,7 @@
           <tr>
             <th>Nombre</th>
             <th>Correo</th>
+            <th>Área</th>
             <th>WhatsApp</th>
             <th>Rol</th>
             <th>Estado</th>
@@ -93,6 +101,7 @@
             <tr [class.row-editing]="editandoId() === u.id">
               <td><strong>{{ u.nombre_completo }}</strong></td>
               <td>{{ u.email }}</td>
+              <td><span class="badge">{{ u.area || 'Proyectos' }}</span></td>
               <td>{{ u.telefono || '—' }}</td>
               <td>
                 <span class="badge" [class.admin]="u.rol === 'ADMIN'">{{ u.rol }}</span>
