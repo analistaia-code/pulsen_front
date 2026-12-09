@@ -1,12 +1,11 @@
-const isLocal = typeof window !== 'undefined' && 
-  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+const isNgServe = typeof window !== 'undefined' && window.location.port === '4200';
 
-const backendUrl = isLocal 
-  ? 'http://localhost:3001' 
-  : 'https://backend-seguimientos.onrender.com';
+const backendUrl = isNgServe
+  ? `${window.location.protocol}//${window.location.hostname}:3001`
+  : (typeof window !== 'undefined' ? window.location.origin : '');
 
 export const environment = {
-  production: !isLocal,
+  production: !isNgServe,
   apiUrl: `${backendUrl}/api`,
   baseUrl: backendUrl
 };
